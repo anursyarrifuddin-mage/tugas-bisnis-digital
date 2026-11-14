@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'subdomainPrefix', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'subdomainPrefix', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.subdomainPrefix is string && data.subdomainPrefix.size() >= 2 && data.subdomainPrefix.size() <= 40 && data.subdomainPrefix.matches('^[a-z0-9\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ContainerInstance
+    function isValidContainerInstance(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'subdomain',
+          'engineId',
+          'engineName',
+          'planId',
+          'planName',
+          'repoUrl',
+          'branch',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'subdomain',
+          'engineId',
+          'engineName',
+          'planId',
+          'planName',
+          'repoUrl',
+          'branch',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+        && data.subdomain is string && data.subdomain.size() >= 8 && data.subdomain.size() <= 100
+        && data.engineId is int && data.engineId >= 1 && data.engineId <= 10000
+        && data.engineName is string && data.engineName.size() >= 1 && data.engineName.size() <= 60
+        && data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 40
+        && data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 40
+        && data.repoUrl is string && data.repoUrl.size() >= 1 && data.repoUrl.size() <= 200
+        && data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 60
+        && data.status is string && data.status.size() >= 4 && data.status.size() <= 16 && (data.status in ['RUNNING', 'STOPPED', 'RESTARTING'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users Collection (PII Isolated - Owner Only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subdomainPrefix', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Containers Collection (Owner Scoped)
+    match /containers/{containerId} {
+      allow get: if isSignedIn() && isValidId(containerId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(containerId)
+        && isValidContainerInstance(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isSignedIn()
+        && isValidId(containerId)
+        && isValidContainerInstance(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Power State Change
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          // Action 2: Repository / Name Update
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'repoUrl', 'branch', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(containerId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

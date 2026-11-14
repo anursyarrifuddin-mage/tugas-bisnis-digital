@@ -1,0 +1,6 @@
+{
+  "name": "ATHENAA — Container & App Hosting Indonesia",
+  "description": "Your Code, Powered by Athenaa. Platform App Hosting berbasis kontainer untuk Python, Node.js, Go, Rust, Bun, hingga Chrome Puppeteer mulai Rp 15.000/bulan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

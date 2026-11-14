@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile for Athenaa App Hosting customers.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the user",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the user",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "subdomainPrefix": {
+          "type": "string",
+          "description": "Default free subdomain prefix under .athenaa.my.id",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account was created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated"
+        }
+      },
+      "required": ["uid", "name", "email", "subdomainPrefix", "createdAt", "updatedAt"]
+    },
+    "ContainerInstance": {
+      "title": "ContainerInstance",
+      "description": "Deployed app hosting container instance owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this container",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Instance name",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "subdomain": {
+          "type": "string",
+          "description": "Free subdomain assigned under .athenaa.my.id",
+          "minLength": 8,
+          "maxLength": 100
+        },
+        "engineId": {
+          "type": "number",
+          "description": "Software egg ID (e.g. 282)"
+        },
+        "engineName": {
+          "type": "string",
+          "description": "Software egg name",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "planId": {
+          "type": "string",
+          "description": "Pricing tier ID",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "planName": {
+          "type": "string",
+          "description": "Pricing tier display name (Paket Lite, Paket Basic, Paket Plus, Paket Max)",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "repoUrl": {
+          "type": "string",
+          "description": "Git repository URL",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "branch": {
+          "type": "string",
+          "description": "Git branch name",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "description": "Current runtime state of the container",
+          "enum": ["RUNNING", "STOPPED", "RESTARTING"],
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "subdomain",
+        "engineId",
+        "engineName",
+        "planId",
+        "planName",
+        "repoUrl",
+        "branch",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores private user profile information restricted strictly to the profile owner."
+    },
+    "/containers/{containerId}": {
+      "schema": { "$ref": "#/entities/ContainerInstance" },
+      "description": "Stores deployed container instances owned by authenticated users."
+    }
+  }
+}
